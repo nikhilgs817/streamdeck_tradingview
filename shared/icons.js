@@ -608,6 +608,53 @@ export function pictureKeySvg(image, motion) {
 }
 
 /**
+ * "All monitors" artwork: three screens, front one in the middle, with a power symbol.
+ * On (red TURN OFF): lit screens, a soft lights-out ripple runs left → middle → right and a scan line sweeps the middle screen.
+ * Off (green TURN ON): dark screens, standby lights blink in turn and a wake ring pulses out of the power symbol.
+ */
+function allMonitorsArt(u, screenOn, ink, motion) {
+	const phase = motion ? ((motion.phase % 1) + 1) % 1 : 0;
+	const breathe = motion ? (1 - Math.cos(phase * Math.PI * 2)) / 2 : 0.6;
+	const bump = (t, at, w) => { const d = Math.min(Math.abs(t - at), 1 - Math.abs(t - at)); return Math.exp(-(d * d) / (2 * w * w)); };
+	const screens = [
+		{ x: 14, y: 48, w: 36, h: 26, sx: 32, base: [26, 38], sy: [74, 80], by: 81 },
+		{ x: 94, y: 48, w: 36, h: 26, sx: 112, base: [106, 118], sy: [74, 80], by: 81 },
+		{ x: 40, y: 38, w: 64, h: 44, sx: 72, base: [60, 84], sy: [82, 89], by: 91 },
+	];
+	const order = [0, 2, 1]; // wave order: left, middle, right
+	let out = `<clipPath id="${u}mid"><rect x="42" y="40" width="60" height="40" rx="5"/></clipPath>`;
+	screens.forEach((m, i) => {
+		const step = order[i] * 0.13;
+		const lit = screenOn ? 1 - (motion ? 0.55 * bump(phase, (0.55 + step) % 1, 0.05) : 0) : 0;
+		const fill = screenOn ? "#fff" : "#000";
+		const op = screenOn ? ((i === 2 ? 0.45 : 0.35) + (i === 2 ? 0.55 : 0.5) * lit).toFixed(3) : "0.30";
+		// the middle screen gets a background-coloured gap so the three screens read as separate monitors
+		if (i === 2) out += `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="6" fill="url(#${u}bg)" stroke="url(#${u}bg)" stroke-width="9"/>`;
+		out += `<path d="M${m.sx} ${m.sy[0]}V${m.sy[1]}M${m.base[0]} ${m.by}H${m.base[1]}" fill="none" stroke="#fff" stroke-width="${i === 2 ? 4.5 : 3.5}" stroke-linecap="round"/>`;
+		out += `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="${i === 2 ? 6 : 4}" fill="${fill}" fill-opacity="${op}" stroke="#fff" stroke-width="${i === 2 ? 3.5 : 3}"/>`;
+		if (!screenOn) {
+			// standby light: each screen blinks in turn
+			const led = motion ? 0.25 + 0.75 * bump(phase, (0.15 + order[i] * 0.22) % 1, 0.06) : 0.6;
+			out += `<circle cx="${m.x + m.w - 5}" cy="${m.y + m.h - 4.5}" r="${i === 2 ? 2.4 : 1.9}" fill="#B8FFD0" opacity="${led.toFixed(3)}"/>`;
+		}
+	});
+	const cx = 72, cy = 61;
+	if (screenOn && motion) {
+		const y = 40 + ((phase * 2) % 1) * 40;
+		out += `<rect x="42" y="${(y - 6).toFixed(2)}" width="60" height="7" fill="${ink}" opacity=".10" clip-path="url(#${u}mid)"/>`;
+	}
+	if (!screenOn) {
+		const ring = motion ? (phase * 1.5) % 1 : -1;
+		out += `<circle cx="${cx}" cy="${cy}" r="${(13 + breathe * 3).toFixed(2)}" fill="#34D66F" opacity="${(0.14 + breathe * 0.22).toFixed(3)}"/>`;
+		if (ring >= 0) out += `<circle cx="${cx}" cy="${cy}" r="${(10 + ring * 22).toFixed(2)}" fill="none" stroke="#B8FFD0" stroke-width="2" opacity="${((1 - ring) * 0.55).toFixed(3)}" clip-path="url(#${u}mid)"/>`;
+	}
+	const sc = (1 + (motion ? breathe * 0.08 : 0)).toFixed(3);
+	const glyph = screenOn ? ink : "#fff";
+	out += `<g transform="translate(${cx} ${cy}) scale(${sc}) translate(${-cx} ${-cy})"><path d="M${cx - 6.6} ${cy - 6.6}A9.5 9.5 0 1 0 ${cx + 6.6} ${cy - 6.6}" fill="none" stroke="${glyph}" stroke-width="3.4" stroke-linecap="round"/><path d="M${cx} ${cy - 12}V${cy - 2}" stroke="${glyph}" stroke-width="3.4" stroke-linecap="round"/></g>`;
+	return out;
+}
+
+/**
  * Monitor on/off key. It shows what a press will do:
  *   monitor on  → red   "TURN OFF"
  *   monitor off → green "TURN ON"
@@ -618,8 +665,9 @@ export function monitorKeySvg({ n, state, caption, motion, image }) {
 	const pal = state === "on" ? TOGGLE_COLOURS.off : state === "off" ? TOGGLE_COLOURS.on : TOGGLE_COLOURS.unknown;
 	const [c1, c2, ink] = pal;
 	const action = state === "on" ? "TURN OFF" : state === "off" ? "TURN ON" : state === "missing" ? "NOT FOUND" : state === "unconfigured" ? "SELECT" : "…";
-	const top = esc(String(caption || "Monitor " + n).trim().toUpperCase().slice(0, 14));
-	const topFs = Math.min(17, Math.floor(150 / Math.max(1, top.length * 0.7)));
+	const top = esc(String(caption || (String(n).toUpperCase() === "ALL" ? "All Monitors" : "Monitor " + n)).trim().toUpperCase().slice(0, 14));
+	const all = String(n).toUpperCase() === "ALL";
+	const topFs = Math.min(all ? 15 : 17, Math.floor((all ? 128 : 150) / Math.max(1, top.length * 0.7)));
 	const screenOn = state === "on";
 	const num = esc(String(n).slice(0, 2));
 	const phase = motion ? ((motion.phase % 1) + 1) % 1 : 0;
@@ -639,6 +687,7 @@ export function monitorKeySvg({ n, state, caption, motion, image }) {
 		(image
 			// Your picture sits where the monitor drawing was; the red/green state colours stay.
 			? `<clipPath id="${u}pic"><rect x="34" y="36" width="76" height="62" rx="9"/></clipPath><image x="34" y="36" width="76" height="62" preserveAspectRatio="xMidYMid slice" href="${esc(image)}" clip-path="url(#${u}pic)" opacity="${screenOn ? 1 : 0.55}"/><rect x="34" y="36" width="76" height="62" rx="9" fill="none" stroke="#fff" stroke-width="3"/>`
+			: all ? allMonitorsArt(u, screenOn, ink, motion)
 			: `<rect x="36" y="38" width="72" height="48" rx="7" fill="${screenOn ? "#fff" : "#000"}" fill-opacity="${screenOn ? 1 : 0.28}" stroke="#fff" stroke-width="4"/>` +
 			`<path d="M72 86v9M58 97h28" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>` +
 			txt(74, 32, num, screenOn ? ink : "#fff")) +

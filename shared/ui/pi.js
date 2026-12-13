@@ -404,7 +404,7 @@
 				const v = $("screenPick").value;
 				const hit = (screenList || []).find((x) => x.key === v);
 				set("screenKey", v);
-				set("screenName", hit ? hit.name : "");
+				set("screenName", hit ? hit.name : v === "all" ? "All monitors" : "");
 				set("screenNumber", hit && hit.num ? hit.num : undefined);
 				save();
 				fill();
@@ -706,6 +706,7 @@
 	/* ------------------------------------------------------------ monitor on / off */
 
 	function monitorN() {
+		if (settings.screenKey === "all" && MONITOR_KINDS.includes(kind)) return "ALL";
 		const screen = (screenList || []).find((x) => x.key === settings.screenKey);
 		return (screen && screen.num) || settings.screenNumber || "?";
 	}
@@ -715,11 +716,13 @@
 		const sel = $("screenPick");
 		const list = screenList || [];
 		const opts = [["", "Choose a monitor…", false]];
+		const allMode = MONITOR_KINDS.includes(kind);
+		if (allMode) opts.push(["all", "All monitors — every screen at once", false]);
 		for (const x of list) {
 			const label = (x.num ? "Monitor " + x.num + " · " : "") + (x.name || "Screen") + (x.primary ? " (main display)" : "") + " — " + (x.on ? "on" : "off");
 			opts.push([x.key, label, false]);
 		}
-		if (settings.screenKey && !list.some((x) => x.key === settings.screenKey)) opts.push([settings.screenKey, (settings.screenName || "Chosen screen") + " — not connected"]);
+		if (settings.screenKey && !(allMode && settings.screenKey === "all") && !list.some((x) => x.key === settings.screenKey)) opts.push([settings.screenKey, (settings.screenName || "Chosen screen") + " — not connected"]);
 		sel.innerHTML = "";
 		for (const [v, t, disabled] of opts) {
 			const o = document.createElement("option");
@@ -734,7 +737,8 @@
 		if (screenList === null) { st.textContent = "Looking for screens…"; return; }
 		const rotating = kind === "rotate";
 		if (!settings.screenKey && rotating) { st.textContent = "Choose the monitor this key should turn between landscape and portrait. Add another Rotate Display key for a different screen."; return; }
-		if (!settings.screenKey) { st.textContent = "Choose the monitor this key should turn off and on. Add another Monitor Control key to control a different screen."; return; }
+		if (!settings.screenKey) { st.textContent = "Choose the monitor this key should turn off and on, or All monitors. Add another Monitor Control key to control a different screen."; return; }
+		if (allMode && settings.screenKey === "all") { st.textContent = "Turns every screen off at once — they sleep, nothing is disconnected, so your windows stay put. Press again, move the mouse or press a key to wake them. Red TURN OFF while they're on, green TURN ON while they sleep."; return; }
 		const target = list.find((x) => x.key === settings.screenKey);
 		if (!target) { st.className = "hint err"; st.textContent = "The selected monitor isn't connected. Check its cable, or choose a monitor above."; return; }
 		if (rotating) { st.textContent = target.on ? (target.name || "This screen") + " turns between landscape and portrait when you press the key." : (target.name || "This screen") + " is off. Turn it on before rotating it."; if (!target.on) st.className = "hint err"; return; }
@@ -902,8 +906,8 @@
 		const preview = $("preview");
 		if (MONITOR_KINDS.includes(kind)) {
 			const selected = screenList && screenList.find((screen) => screen.key === settings.screenKey);
-			const state = !settings.screenKey ? "unconfigured" : !screenList ? "unknown" : !selected ? "missing" : selected.on ? "on" : "off";
-			preview.innerHTML = lib.monitorKeySvg({ n: monitorN(), state, motion, image: settings.iconImage, caption: settings.hideLabel ? " " : (settings.iconLabel || "").trim() || (settings.screenKey ? "Monitor " + monitorN() : "Monitor Control") });
+			const state = !settings.screenKey ? "unconfigured" : settings.screenKey === "all" ? "on" : !screenList ? "unknown" : !selected ? "missing" : selected.on ? "on" : "off";
+			preview.innerHTML = lib.monitorKeySvg({ n: monitorN(), state, motion, image: settings.iconImage, caption: settings.hideLabel ? " " : (settings.iconLabel || "").trim() || (settings.screenKey === "all" ? "All Monitors" : settings.screenKey ? "Monitor " + monitorN() : "Monitor Control") });
 		} else if (settings.iconImage) {
 			preview.innerHTML = motion ? lib.pictureKeySvg(settings.iconImage, motion) : '<img src="' + settings.iconImage.replace(/"/g, "&quot;") + '">';
 		} else if (look.style === "real") {
