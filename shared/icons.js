@@ -600,6 +600,83 @@ export const TOGGLE_COLOURS = {
 	unknown: ["#6B7280", "#2B2F38", "#1C1F26"],
 };
 
+/**
+ * Pomodoro key: a full-colour tomato kitchen timer (its own artwork in every look).
+ * The dial is a 60-minute face: the orange-to-red arc shows the minutes left, the centre shows the exact time.
+ * data.state: "idle" (ready, shows one tap's minutes), "pick" (counting taps; dots show how many), "run" (counting down), "done".
+ * Motion: leaves sway, the highlight shimmers; while running a seconds spark circles the dial and the arc tip pulses;
+ * when done the tomato bounces and rings.
+ * @param {{ data?: {state?: string, text?: string, left?: number, total?: number, frac?: number, taps?: number}, motion?: {phase: number} }} spec
+ */
+export function pomodoroKeySvg({ data = {}, motion } = {}) {
+	const u = "p" + (++uid).toString(36);
+	const st = data.state || "idle";
+	const phase = motion ? ((motion.phase % 1) + 1) % 1 : 0;
+	const wave = (p) => (1 - Math.cos(p * Math.PI * 2)) / 2;
+	const n2 = (v) => v.toFixed(2);
+	const cx = 72, cy = 84, R = 40, rArc = 31;
+	const leftMin = st === "run" ? Math.max(0, Number(data.left ?? 0) / 60000) : st === "done" ? 0 : Number(data.total ?? 15);
+	const arcFrac = Math.max(0, Math.min(1, leftMin / 60));
+	const C = 2 * Math.PI * rArc;
+	const now = Date.now();
+	const sec = st === "run" ? (now / 1000) % 60 : 0;
+	const bounce = st === "done" ? Math.abs(Math.sin(now / 160)) * 4 : 0;
+	const sway = motion ? Math.sin(phase * Math.PI * 4) * 4 : 0;
+	const shine = motion ? 0.22 + 0.16 * wave(phase * 2) : 0.3;
+	// dial ticks: 60 minute marks, every 5th longer and red
+	let ticks = "";
+	for (let i = 0; i < 60; i++) {
+		const a = (i / 60) * Math.PI * 2 - Math.PI / 2, big = i % 5 === 0;
+		const r1 = R - (big ? 7 : 4.2), r2 = R - 1.8;
+		ticks += `<path d="M${n2(cx + r1 * Math.cos(a))} ${n2(cy + r1 * Math.sin(a))}L${n2(cx + r2 * Math.cos(a))} ${n2(cy + r2 * Math.sin(a))}" stroke="${big ? "#E0473A" : "#C9B9A4"}" stroke-width="${big ? 1.6 : 0.9}" stroke-linecap="round"/>`;
+	}
+	// remaining-time arc (clockwise from 12 o'clock), with a pulsing tip while running
+	const arcLen = C * arcFrac;
+	const tipA = arcFrac * Math.PI * 2 - Math.PI / 2;
+	const tip = st === "run" && arcFrac > 0.002 ? `<circle cx="${n2(cx + rArc * Math.cos(tipA))}" cy="${n2(cy + rArc * Math.sin(tipA))}" r="${n2(3.6 + (motion ? 1.6 * wave(phase * 6) : 0.8))}" fill="#FF5A3C" opacity=".9"/>` : "";
+	const spark = st === "run" ? (() => { const a = (sec / 60) * Math.PI * 2 - Math.PI / 2, r = R - 3; return `<circle cx="${n2(cx + r * Math.cos(a))}" cy="${n2(cy + r * Math.sin(a))}" r="2.2" fill="#FF3B30"/><circle cx="${n2(cx + r * Math.cos(a))}" cy="${n2(cy + r * Math.sin(a))}" r="4.5" fill="#FF3B30" opacity=".25"/>`; })() : "";
+	const text = String(data.text || "15:00");
+	const big = text.length > 5 ? 11.5 : 15.5;
+	const sub = st === "done" ? "DONE" : st === "pick" ? "SET" : st === "run" ? "MIN LEFT" : "TAP 1-4×";
+	const dots = st === "pick" ? Array.from({ length: 4 }, (_, i) => `<circle cx="${cx - 9 + i * 6}" cy="${cy + 17}" r="1.9" fill="${i < (data.taps || 0) ? "#E0473A" : "#D6C9B6"}"/>`).join("") : "";
+	const rings = st === "done" ? [0, 0.33, 0.66].map((o) => { const k = ((now / 1400) + o) % 1; return `<circle cx="${cx}" cy="${cy}" r="${n2(R + 4 + k * 22)}" fill="none" stroke="#FFD27A" stroke-width="2" opacity="${n2((1 - k) * 0.6)}"/>`; }).join("") : "";
+	return (
+		`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><defs>` +
+		`<radialGradient id="${u}bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#1D2742"/><stop offset="1" stop-color="#0A0F1E"/></radialGradient>` +
+		`<radialGradient id="${u}tom" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#FF7A55"/><stop offset=".45" stop-color="#EE3A22"/><stop offset="1" stop-color="#A5160C"/></radialGradient>` +
+		`<linearGradient id="${u}leaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7CC04A"/><stop offset="1" stop-color="#2F6E1F"/></linearGradient>` +
+		`<radialGradient id="${u}face" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#FFFBF3"/><stop offset="1" stop-color="#EFE4D2"/></radialGradient>` +
+		`<linearGradient id="${u}arc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9F5A"/><stop offset="1" stop-color="#E5312A"/></linearGradient>` +
+		`</defs><rect width="144" height="144" fill="url(#${u}bg)"/>` +
+		`<g transform="translate(0 ${n2(-bounce)})">` +
+		rings +
+		`<ellipse cx="72" cy="137" rx="44" ry="5" fill="#000" opacity=".35"/>` +
+		// tomato body with soft lobes
+		`<path d="M72 34C100 30 128 46 129 80C130 112 104 134 72 134C40 134 14 112 15 80C16 46 44 30 72 34Z" fill="url(#${u}tom)"/>` +
+		`<g data-glyph-motion="pomodoro">` +
+		`<ellipse cx="44" cy="58" rx="12" ry="7" transform="rotate(-35 44 58)" fill="#fff" opacity="${n2(shine)}"/>` +
+		// stem and leaves, gently swaying
+		`<g transform="rotate(${n2(sway)} 72 34)">` +
+		`<path d="M72 36C60 26 48 28 40 34C50 32 58 34 66 40ZM72 36C84 26 96 28 104 34C94 32 86 34 78 40ZM72 36C66 24 58 20 52 22C58 26 64 30 68 38ZM72 36C78 24 86 20 92 22C86 26 80 30 76 38Z" fill="url(#${u}leaf)"/>` +
+		`<path d="M71 36C70 28 72 20 78 14" fill="none" stroke="#3F8A2A" stroke-width="4.5" stroke-linecap="round"/>` +
+		`</g>` +
+		`</g>` +
+		// the dial
+		`<circle cx="${cx}" cy="${cy}" r="${R + 3}" fill="#C42A17" opacity=".55"/>` +
+		`<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#${u}face)" stroke="#E8DAC4" stroke-width="1.5"/>` +
+		ticks +
+		`<path d="M${cx - 3} ${cy - R - 1}L${cx + 3} ${cy - R - 1}L${cx} ${cy - R + 4}Z" fill="#2B2F3A"/>` +
+		`<circle cx="${cx}" cy="${cy}" r="${rArc}" fill="none" stroke="#EADCC6" stroke-width="5.5"/>` +
+		(arcLen > 0.1 ? `<circle cx="${cx}" cy="${cy}" r="${rArc}" fill="none" stroke="url(#${u}arc)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${n2(arcLen)} ${n2(C)}" transform="rotate(-90 ${cx} ${cy})"/>` : "") +
+		tip + spark +
+		`<circle cx="${cx}" cy="${cy}" r="24" fill="#FFFDF8" stroke="#EADFCD" stroke-width="1.2"/>` +
+		`<g transform="translate(${cx} ${cy - 13})"><circle r="3.4" fill="none" stroke="#8C8478" stroke-width="1.1"/><path d="M0 -3.4V-5M-1.4 -5.2H1.4M0 0V-2" stroke="#8C8478" stroke-width="1.1" stroke-linecap="round"/></g>` +
+		`<text x="${cx}" y="${cy + 5.5}" text-anchor="middle" font-family="Segoe UI, Arial" font-size="${big}" font-weight="800" fill="${st === "done" ? "#D2301F" : "#1F2A44"}">${esc(text)}</text>` +
+		(dots || `<text x="${cx}" y="${cy + 14.5}" text-anchor="middle" font-family="Segoe UI, Arial" font-size="5.6" font-weight="700" letter-spacing=".6" fill="#8A8F9A">${sub}</text>`) +
+		`</g></svg>`
+	);
+}
+
 /** An uploaded/native shortcut picture keeps its full composition, with an animated edge only. */
 export function pictureKeySvg(image, motion) {
 	const phase = ((motion.phase % 1) + 1) % 1;

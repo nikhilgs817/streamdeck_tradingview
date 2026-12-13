@@ -738,7 +738,7 @@
 		const rotating = kind === "rotate";
 		if (!settings.screenKey && rotating) { st.textContent = "Choose the monitor this key should turn between landscape and portrait. Add another Rotate Display key for a different screen."; return; }
 		if (!settings.screenKey) { st.textContent = "Choose the monitor this key should turn off and on, or All monitors. Add another Monitor Control key to control a different screen."; return; }
-		if (allMode && settings.screenKey === "all") { st.textContent = "Turns every screen off at once — they sleep, nothing is disconnected, so your windows stay put. Press again, move the mouse or press a key to wake them. Red TURN OFF while they're on, green TURN ON while they sleep."; return; }
+		if (allMode && settings.screenKey === "all") { st.textContent = "Switches every monitor off at once with its own power control (DDC/CI). The PC stays awake and nothing is disconnected, so your windows stay put. Press again, move the mouse or press a key to switch them back on. Red TURN OFF while they're on, green TURN ON while they're off."; return; }
 		const target = list.find((x) => x.key === settings.screenKey);
 		if (!target) { st.className = "hint err"; st.textContent = "The selected monitor isn't connected. Check its cable, or choose a monitor above."; return; }
 		if (rotating) { st.textContent = target.on ? (target.name || "This screen") + " turns between landscape and portrait when you press the key." : (target.name || "This screen") + " is off. Turn it on before rotating it."; if (!target.on) st.className = "hint err"; return; }
@@ -908,6 +908,9 @@
 			const selected = screenList && screenList.find((screen) => screen.key === settings.screenKey);
 			const state = !settings.screenKey ? "unconfigured" : settings.screenKey === "all" ? "on" : !screenList ? "unknown" : !selected ? "missing" : selected.on ? "on" : "off";
 			preview.innerHTML = lib.monitorKeySvg({ n: monitorN(), state, motion, image: settings.iconImage, caption: settings.hideLabel ? " " : (settings.iconLabel || "").trim() || (settings.screenKey === "all" ? "All Monitors" : settings.screenKey ? "Monitor " + monitorN() : "Monitor Control") });
+		} else if (kind === "pomodoro" && !settings.iconImage && lib.pomodoroKeySvg) {
+			const step = Math.max(1, Math.min(60, Number(settings.step) || 15));
+			preview.innerHTML = lib.pomodoroKeySvg({ data: { state: "idle", total: step, text: String(step).padStart(2, "0") + ":00" }, motion });
 		} else if (settings.iconImage) {
 			preview.innerHTML = motion ? lib.pictureKeySvg(settings.iconImage, motion) : '<img src="' + settings.iconImage.replace(/"/g, "&quot;") + '">';
 		} else if (look.style === "real") {
