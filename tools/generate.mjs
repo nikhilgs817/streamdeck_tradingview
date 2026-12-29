@@ -20,7 +20,7 @@ put('manifest.json',JSON.stringify({
  $schema:'https://schemas.elgato.com/streamdeck/plugins/manifest.json',Name:config.name,Version:config.version,Author:'Windows Toolkit',UUID:config.uuid,
  Description:`Unofficial ${config.app} controls for Windows. Animated keys, configurable shortcuts and automatic switching with Windows Toolkit.`,
  Icon:'imgs/plugin/icon',Category:config.name,CategoryIcon:'imgs/plugin/category',CodePath:'bin/plugin.js',PropertyInspectorPath:'ui/pi.html',SDKVersion:2,
- Software:{MinimumVersion:'7.1'},OS:[{Platform:'windows',MinimumVersion:'10'}],Nodejs:{Version:'20'},
+ Software:{MinimumVersion:'7.1'},OS:[{Platform:'windows',MinimumVersion:'10'}],Nodejs:{Version:'24'},
  ApplicationsToMonitor:{windows:config.selector.names.map(n=>n+'.exe')},
  Profiles:[{Name:config.profile,DeviceType:0,Readonly:false,DontAutoSwitchWhenInstalled:true,AutoInstall:true}],
  Actions:config.commands.map(c=>({Name:c.name,UUID:config.uuid+'.'+c.id,Icon:'imgs/actions/'+c.id,Tooltip:c.description,...(c.hidden?{VisibleInActionsList:false}:{}),Controllers:['Keypad'],States:[{Image:'imgs/keys/'+c.id,ShowTitle:false,TitleAlignment:'bottom'}]}))

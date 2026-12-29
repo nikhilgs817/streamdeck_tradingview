@@ -48,8 +48,8 @@
       "name": "Snapshot",
       "glyph": "snapshot",
       "theme": "tradingview",
-      "shortcut": "Alt+S",
-      "description": "Take a chart snapshot."
+      "shortcut": "Ctrl+Alt+S",
+      "description": "Download a chart snapshot image."
     },
     {
       "id": "symbol",

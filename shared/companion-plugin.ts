@@ -11,7 +11,7 @@ import { ps } from "./ps.js";
 import { readClaude, readCodex, setUsageLog, untilText, type UsageReading, type UsageSource, type UsageWindow } from "./usage.js";
 import { meterKeySvg } from "./brands/brand-keys.js";
 import { THEMES, svgDataUri } from "./icons.js";
-export type CompanionCommand = { id: string; name: string; glyph: string; theme: string; description: string; shortcut?: string; allowEnter?: boolean; menu?: string[][]; choices?: { names: string[]; options: string[] }[]; operation?: "back" | "focus" | "url" | "page" | "applink"; url?: string; link?: string; page?: number; trading?: "submit" | "bracket" | "panel"; setup?: string; executionNote?: string; hidden?: boolean; holdMs?: number; requiresBinding?: boolean; last?: boolean; waitMs?: number; meter?: { source: UsageSource; window: UsageWindow } };
+export type CompanionCommand = { id: string; name: string; glyph: string; theme: string; description: string; shortcut?: string; allowEnter?: boolean; menu?: string[][]; choices?: { names: string[]; options: string[] }[]; operation?: "back" | "focus" | "url" | "page" | "applink"; url?: string; link?: string; page?: number; trading?: "submit" | "bracket" | "panel"; setup?: string; suggest?: string; executionNote?: string; hidden?: boolean; holdMs?: number; requiresBinding?: boolean; last?: boolean; waitMs?: number; meter?: { source: UsageSource; window: UsageWindow } };
 export type CompanionConfig = { uuid: string; name: string; profile: string; selector: AppSelector; commands: CompanionCommand[]; design?: Record<string, unknown>; linkScheme?: string; fastKeys?: boolean; trading?: boolean };
 
 /** Turns "Ctrl+Shift+O" / "Ctrl+Shift+; Up" / "Win+H" into verified host steps. */
@@ -101,7 +101,18 @@ export async function bootCompanion(config: CompanionConfig): Promise<void> {
 			#held = new Set<string>();
 			#busy = new Set<string>();
 			#pending = new Map<string, ReturnType<typeof setTimeout>>();
-			#release(id: string): void { this.#held.delete(id); clearTimeout(this.#pending.get(id)); this.#pending.delete(id); }
+			#heldAt = new Map<string, ReturnType<typeof setTimeout>>();
+			#release(id: string): void {
+				this.#held.delete(id);
+				clearTimeout(this.#pending.get(id)); this.#pending.delete(id);
+				clearTimeout(this.#heldAt.get(id)); this.#heldAt.delete(id);
+			}
+			#hold(id: string): void {
+				this.#held.add(id);
+				clearTimeout(this.#heldAt.get(id));
+				// If Stream Deck never delivers keyUp, unlock so later presses still work.
+				this.#heldAt.set(id, setTimeout(() => this.#release(id), 2500));
+			}
 			override onWillDisappear(ev: WillDisappearEvent<KeySettings>): void { this.#release(ev.action.id); meterKeys.delete(ev.action.id); watchMeters(); super.onWillDisappear(ev); }
 			override async onWillAppear(ev: WillAppearEvent<KeySettings>): Promise<void> {
 				await super.onWillAppear(ev);
@@ -153,20 +164,20 @@ export async function bootCompanion(config: CompanionConfig): Promise<void> {
 						await this.feedback(ev.action, await ps.run("url", [url]), false); return;
 					}
 					if (definition.trading) {
-						if (this.#held.has(ev.action.id)) return;
-						this.#held.add(ev.action.id);
+						if (this.#held.has(ev.action.id)) { streamDeck.logger.info(`${definition.id}: ignored repeat while the key is held`); return; }
+						this.#hold(ev.action.id);
 						const binding = ev.payload.settings.shortcut?.trim();
 						if (binding) {
 							if (definition.holdMs) {
 								this.#pending.set(ev.action.id, setTimeout(async () => {
 									this.#pending.delete(ev.action.id);
 									if (!this.#held.has(ev.action.id)) return;
-									try { const current = await ev.action.getSettings(); if (!this.#held.has(ev.action.id) || current.shortcut?.trim() !== binding) return; await this.feedback(ev.action, await trading.send(binding), false); } catch { await this.feedback(ev.action, {status:"err",message:"Trading action unavailable"}); }
+									try { const current = await ev.action.getSettings(); if (!this.#held.has(ev.action.id) || current.shortcut?.trim() !== binding) return; await this.feedback(ev.action, await trading.send(binding), false); } catch (error) { const detail = error instanceof Error ? error.message : String(error); streamDeck.logger.error(`${definition.id}: ${detail}`); await this.feedback(ev.action, {status:"err",message:"Trading action unavailable: " + detail}); }
 								}, definition.holdMs)); return;
 							}
 							await this.feedback(ev.action, await trading.send(binding), false); return;
 						}
-						if (definition.trading === "submit" || definition.requiresBinding) { await this.feedback(ev.action, { status: "miss", message: "Match this key to a supported action in your broker settings" }); return; }
+						if (definition.trading === "submit" || definition.requiresBinding) { await this.feedback(ev.action, { status: "miss", message: definition.suggest ? `Enter this key's TradingView shortcut in settings, for example ${definition.suggest}` : "Match this key to a supported action in your broker settings" }); return; }
 					}
 					const shortcut = ev.payload.settings.shortcut?.trim() || definition.shortcut;
 					if (definition.operation === "focus" && !shortcut && (config.linkScheme || config.fastKeys)) {
@@ -179,19 +190,23 @@ export async function bootCompanion(config: CompanionConfig): Promise<void> {
 					if (shortcut && !definition.menu && (config.linkScheme || config.fastKeys)) {
 						// Fast path: the warm host verifies the app is in front before every step and never steals input elsewhere.
 						const steps = shortcutSteps(shortcut);
-						if (!steps) { await this.feedback(ev.action, { status: "miss", message: "Use a shortcut such as Ctrl+Shift+O" }); return; }
-						if (this.#busy.has(ev.action.id)) return;
+						if (!steps) { await this.feedback(ev.action, { status: "miss", message: `Shortcut ${shortcut} is not a supported key combination` }); return; }
+						if (this.#busy.has(ev.action.id)) { await this.feedback(ev.action, { status: "miss", message: "Previous key is still processing" }); return; }
 						this.#busy.add(ev.action.id);
 						try { await this.feedback(ev.action, await ps.run("appkeys", [config.selector.names.join("|"), config.selector.path || "", JSON.stringify(steps)], 8000), false); }
 						finally { this.#busy.delete(ev.action.id); }
 						return;
 					}
 					const keys = shortcut ? shortcutToSendKeys(shortcut) : undefined;
-					if (shortcut && !keys) { await this.feedback(ev.action, { status: "miss", message: "Use a shortcut such as Ctrl+Shift+N" }); return; }
+					if (shortcut && !keys) { await this.feedback(ev.action, { status: "miss", message: `Shortcut ${shortcut} is not a supported key combination` }); return; }
 					if (!keys && !definition.menu && definition.operation !== "focus") { await this.feedback(ev.action, { status: "miss", message: "Set this key's shortcut in settings" }); return; }
 					const result = await controlApp({ selector: config.selector, ...(keys ? { keys, chords: shortcut!.split(/\s+/).map((chord) => shortcutToSendKeys(chord)!) } : definition.menu ? { menu: definition.menu, choices: definition.choices, last: definition.last } : {}) });
 					await this.feedback(ev.action, result, false);
-				} catch { await this.feedback(ev.action, { status: "err", message: "App controls are unavailable" }); }
+				} catch (error) {
+					const detail = error instanceof Error ? error.message : String(error);
+					streamDeck.logger.error(`${definition.id}: ${detail}`);
+					await this.feedback(ev.action, { status: "err", message: "App controls are unavailable: " + detail });
+				}
 			}
 		}
 		streamDeck.actions.registerAction(new AppKey());
