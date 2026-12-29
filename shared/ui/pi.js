@@ -326,7 +326,7 @@
 			$("companionDestination").placeholder = definition.url || "Enter your trading desk page URL";
 			$("companionDestination").addEventListener("change", () => { set("destination", $("companionDestination").value.trim()); save(); });
 			$("companionShortcut").placeholder = definition.trading === "submit" ? (definition.suggest ? "Type " + definition.suggest + " (app default)" : "Enter the matching broker hotkey") : definition.shortcut || "Use the built-in control";
-			if (definition.trading) $("companionShortcutHint").textContent = definition.trading === "submit" ? "Required: one configured trading hotkey, e.g. Ctrl+Alt+B or F8. Broker settings determine whether it submits. The trading app must already be in front." : "Optional app hotkey override. Bracket shortcuts must open an editor; panel shortcuts must open the named panel. One chord only.";
+			if (definition.trading) $("companionShortcutHint").textContent = definition.trading === "submit" ? "Required: one configured trading hotkey, e.g. Shift+B, Shift+S, Ctrl+Alt+B or F8. Broker settings determine whether it submits. The key brings TradingView to the front, then sends the hotkey once." : "Optional app hotkey override. Bracket shortcuts must open an editor; panel shortcuts must open the named panel. One chord only.";
 			$("companionBack").hidden = definition.id !== "back";
 			$("companionFollowRow").hidden = definition.id !== "back";
 			$("companionFollow").addEventListener("change", () => { globalSettings.autoFollow = $("companionFollow").checked; if (ws && ws.readyState === 1) ws.send(JSON.stringify({event:"setGlobalSettings",context:piUuid,payload:globalSettings})); });

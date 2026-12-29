@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Buy/Sell accept TradingView's real hotkeys:** `Shift+B` and `Shift+S` (and `Alt+Shift+B` / `Alt+Shift+S`) are valid order-key shortcuts. Bare letters are still rejected.
+- **Order keys focus TradingView first**, then send one verified chord. Presses are no longer dropped by a 200 ms deadline, and a missed key-up cannot leave Buy/Sell stuck.
+- **Snapshot** uses TradingView's download-chart-image shortcut `Ctrl+Alt+S` (`Alt+S` copies a chart-image link).
+- Failed key presses now log the action id and the reason.
+- Plugin manifest now requests the Node.js 24 runtime required by current Stream Deck 7.1 validation.
+
 ## 2.1.0 — 2026-11-25
 
 - **Design System 4**, shared with Windows Toolkit 3.1: new **Glass** look (now the default) and **Mono** look, alongside the app's own Dark and Light looks, Vivid, Neon (formerly Colourful) and Pro.

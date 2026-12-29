@@ -16,7 +16,7 @@ Three pages, 15 keys each, built around TradingView's own keyboard shortcuts:
 
 | Key | Shortcut | Key | Shortcut |
 |---|---|---|---|
-| Alert | Alt+A | Snapshot | Alt+S |
+| Alert | Alt+A | Snapshot | Ctrl+Alt+S |
 | Symbol (quick search) | Ctrl+K | Indicators | / |
 | Watchlist + | Alt+W | Trend Line | Alt+T |
 | Horiz. / Vert. / Cross Line | Alt+H / Alt+V / Alt+C | Fib Retrace | Alt+F |
@@ -26,11 +26,11 @@ Three pages, 15 keys each, built around TradingView's own keyboard shortcuts:
 | Save / Load Layout | Ctrl+S / . | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Bar Back / Fwd | ← / → | Intervals | Esc, minutes (1, 2, 5, 15, 60, 240) or 1D / 1W, Enter |
 
-Every key checks that TradingView is the window in front before each step. If you changed a shortcut in TradingView, type yours in the key's settings. Trend Line, Fib and Symbol use widely reported shortcuts; override them if your TradingView version differs.
+Every key brings TradingView to the front, then checks that it is the window in front before each step. If you changed a shortcut in TradingView, type yours in the key's settings. Trend Line, Fib and Symbol use widely reported shortcuts; override them if your TradingView version differs.
 
 ## Buy and Sell
 
-Buy and Sell show **SETUP** until you type TradingView's shortcut into the key settings: **Shift+B** for Buy, **Shift+S** for Sell. After that, one tap sends that one shortcut once; it is never queued, repeated while held, or followed by Enter. TradingView and your connected broker decide what happens: with instant (one-click) orders on, a market order is placed immediately; otherwise the order ticket opens. Quantity, account and confirmations come from TradingView.
+Buy and Sell show **SETUP** until you type TradingView's shortcut into the key settings: **Shift+B** for Buy, **Shift+S** for Sell. After that, one tap brings TradingView to the front and sends that one shortcut once; it is never queued, repeated while held, or followed by Enter. If TradingView cannot be brought to the front, nothing is sent. TradingView and your connected broker decide what happens: with instant (one-click) orders on, a market order is placed immediately; otherwise the order ticket opens. Quantity, account and confirmations come from TradingView.
 
 Other keys in this trading app send a single shortcut and never Enter. The only exceptions are the built-in Maximize and interval keys, which need Enter and start with Escape so a focused order ticket is closed first. Overriding those keys with your own shortcut removes the exception. No live orders were placed during development or testing.
 
@@ -94,7 +94,7 @@ Buy is TradingView blue and Sell red in every style. Decorative candles and line
 
 ## Troubleshooting
 
-- **Nothing happens when I press a key.** Shortcut keys bring TradingView to the front first and send nothing if another window stays in front. Click into TradingView once and press again.
+- **Nothing happens when I press a key.** Shortcut keys bring TradingView to the front first and send nothing if another window stays in front. Open the TradingView desktop app, then press again. Check the plugin logs if a key still fails.
 - **A key shows SETUP.** It has no working default. Select it and type the matching hotkey from your trading app into **Shortcut**.
 - **A key does the wrong thing, or stopped working after an app update.** TradingView may have changed or you may have customised that shortcut. Select the key and type the current shortcut into **Shortcut**; leave it empty to use the built-in control again.
 - **The keys don't appear when I open TradingView.** Automatic switching needs Windows Toolkit 2.6 or later (the installer adds it), the bundled **TradingView** profile, and **Follow focus** ticked in the **Back** key's settings. You can always pick the profile yourself from Stream Deck's profile list.
